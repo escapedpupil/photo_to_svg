@@ -22,25 +22,47 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      # 3. 使用系统预装 Android SDK，避免第三方 setup-android 冲突
+      # 3. 配置 Gradle 9.3.1（兼容仓库未包含 gradlew / gradle-wrapper.jar 的导出结构）
+      - name: Setup Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      # 4. 使用系统预装 Android SDK，避免第三方 setup-android 冲突
       - name: Accept Android SDK Licenses
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      # 4. 还原 debug.keystore（仓库忽略了二进制 keystore，仅保留 base64）
-      - name: Restore Debug Keystore
+      # 5. 确保 debug.keystore 存在（优先还原 base64，缺失则在 CI 环境临时生成）
+      - name: Ensure Debug Keystore
         run: |
-          if [ ! -f "debug.keystore" ] && [ -f "debug.keystore.base64" ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+          if [ ! -f "debug.keystore" ]; then
+            if [ -f "debug.keystore.base64" ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
-      # 5. 使用 Gradle 编译 Debug APK
+      # 6. 使用 Gradle 编译 Debug APK
       - name: Build Debug APK with Gradle
         run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
 
-      # 6. 上传产物至 Actions Artifacts 供下载
+      # 7. 上传产物至 Actions Artifacts 供下载
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
