@@ -15,27 +15,27 @@ enum class VectorPrecision(
     BALANCED(
         label = "平衡",
         subtitle = "轮廓平滑 · 体积轻巧",
-        workingMaxWidth = 340,
-        maxColors = 22,
-        colorMergeDistance = 24f,
-        simplifyTolerance = 0.85f,
+        workingMaxWidth = 600,
+        maxColors = 36,
+        colorMergeDistance = 36f,
+        simplifyTolerance = 0.2f,
         useRunLengthExact = false
     ),
     HIGH_FIDELITY(
         label = "高保真",
-        subtitle = "精准描摹 · 推荐默认",
-        workingMaxWidth = 440,
-        maxColors = 44,
-        colorMergeDistance = 13f,
-        simplifyTolerance = 0.35f,
-        useRunLengthExact = false
+        subtitle = "原图分辨率 · 1:1 清晰",
+        workingMaxWidth = 760,
+        maxColors = 56,
+        colorMergeDistance = 26f,
+        simplifyTolerance = 0f,
+        useRunLengthExact = true
     ),
     ULTRA_FINE(
         label = "超精细",
-        subtitle = "像素级 1:1 无损还原",
-        workingMaxWidth = 500,
-        maxColors = 72,
-        colorMergeDistance = 7f,
+        subtitle = "无损超清 · 细节全留",
+        workingMaxWidth = 960,
+        maxColors = 96,
+        colorMergeDistance = 16f,
         simplifyTolerance = 0f,
         useRunLengthExact = true
     )

@@ -80,50 +80,49 @@ object VectorizationEngine {
         val specIdToIndex = HashMap<String, Int>(orderedSpecs.size)
         orderedSpecs.forEachIndexed { index, spec -> specIdToIndex[spec.id] = index }
         val bgSpecIndex = backgroundSpec?.let { specIdToIndex[it.id] } ?: 0
-
         val ownerMap = IntArray(workW * workH) { bgSpecIndex }
         val bgLikeThresholdSq = if (precision == VectorPrecision.ULTRA_FINE) 34f * 34f else 42f * 42f
         val excludeHintThresholdSq = 42f * 42f
 
-        for (y in 0 until workH) {
-            val ny = (y + 0.5f) / workH
-            val rowOffset = y * workW
-            for (x in 0 until workW) {
-                val nx = (x + 0.5f) / workW
-                val pIndex = quantized.indices[rowOffset + x]
-                val pColor = quantized.palette[pIndex]
-                val isBgLike = pIndex == quantized.backgroundColorIndex ||
-                    ColorQuantizer.colorDistSq(pColor, bgColorInt) <= bgLikeThresholdSq
+        // Precompute bg-like palette flags once instead of per-pixel color distance
+        val isPaletteBgLike = BooleanArray(quantized.palette.size) { pIdx ->
+            pIdx == quantized.backgroundColorIndex ||
+                ColorQuantizer.colorDistSq(quantized.palette[pIdx], bgColorInt) <= bgLikeThresholdSq
+        }
 
-                var assigned = bgSpecIndex
-                for (spec in foregroundSpecs) {
-                    val b = spec.bounds
-                    if (!b.contains(nx, ny)) continue
-
-                    if (spec.isBorderRing) {
-                        val inRing = nx < b.left + 0.032f || nx > b.right - 0.032f ||
-                            ny < b.top + 0.025f || ny > b.bottom - 0.025f
-                        if (!inRing) continue
-                    }
-
-                    // Let background pixels fall through so individual exported layers are transparent!
-                    if (isBgLike && !spec.keepAllColorsInBounds && spec.category != LayerCategory.BACKGROUND) {
-                        continue
-                    }
-
-                    // Respect backdrop exclusion hints (e.g., teal circle behind drink glasses)
-                    val excludes = excludedColorMap[spec.id]
-                    if (excludes != null && excludes.any {
-                            ColorQuantizer.colorDistSq(pColor, it) <= excludeHintThresholdSq
-                        }
-                    ) {
-                        continue
-                    }
-
-                    assigned = specIdToIndex[spec.id] ?: bgSpecIndex
-                    break
+        // Stamp foreground specs in ascending zOrder (only iterates inside each bounding box!)
+        val ascendingForeground = foregroundSpecs.sortedBy { it.zOrder }
+        for (spec in ascendingForeground) {
+            val sIdx = specIdToIndex[spec.id] ?: continue
+            val b = spec.bounds
+            val x0 = (b.left * workW).toInt().coerceIn(0, workW - 1)
+            val x1 = ((b.right * workW).roundToInt()).coerceIn(x0, workW - 1)
+            val y0 = (b.top * workH).toInt().coerceIn(0, workH - 1)
+            val y1 = ((b.bottom * workH).roundToInt()).coerceIn(y0, workH - 1)
+            val excludes = excludedColorMap[spec.id]
+            val isPaletteExcluded = if (excludes != null) {
+                BooleanArray(quantized.palette.size) { pIdx ->
+                    val pc = quantized.palette[pIdx]
+                    excludes.any { ColorQuantizer.colorDistSq(pc, it) <= excludeHintThresholdSq }
                 }
-                ownerMap[rowOffset + x] = assigned
+            } else null
+            val skipBg = !spec.keepAllColorsInBounds && spec.category != LayerCategory.BACKGROUND
+            val ringLeft = x0 + (workW * 0.032f).toInt()
+            val ringRight = x1 - (workW * 0.032f).toInt()
+            val ringTop = y0 + (workH * 0.025f).toInt()
+            val ringBottom = y1 - (workH * 0.025f).toInt()
+
+            for (y in y0..y1) {
+                val rowOffset = y * workW
+                val inYRing = !spec.isBorderRing || y < ringTop || y > ringBottom
+                for (x in x0..x1) {
+                    if (spec.isBorderRing && !inYRing && x >= ringLeft && x <= ringRight) continue
+                    val idx = rowOffset + x
+                    val pIndex = quantized.indices[idx]
+                    if (skipBg && isPaletteBgLike[pIndex]) continue
+                    if (isPaletteExcluded != null && isPaletteExcluded[pIndex]) continue
+                    ownerMap[idx] = sIdx
+                }
             }
         }
 
@@ -203,7 +202,7 @@ object VectorizationEngine {
                             d = pathPair.first,
                             fillHex = quantized.paletteHex[ci],
                             fillColorInt = colorInt,
-                            useEvenOdd = true,
+                            useEvenOdd = !precision.useRunLengthExact,
                             nodeCount = pathPair.second
                         )
                     )
@@ -272,18 +271,20 @@ object VectorizationEngine {
 
         val fullSvg = buildMergedSvg(layers, origW, origH, includeHidden = false)
 
+        val useSmoothAA = !precision.useRunLengthExact && precision.simplifyTolerance > 0.05f
         // Render composite bitmap from genuine SVG paths and measure real similarity
         val renderedBitmap = SvgRenderer.renderLayersToBitmap(
             layers = layers,
             coordWidth = origW,
             coordHeight = origH,
             outputWidth = workW,
-            outputHeight = workH
+            outputHeight = workH,
+            useAntiAlias = useSmoothAA
         )
         val similarity = computeSimilarityPercent(pixels, renderedBitmap)
 
-        // Also render crisp display-resolution SVG preview
-        val displayW = min(origW, 760)
+        // Render razor-sharp display preview at full native resolution (up to 1200px)
+        val displayW = min(origW, 1200)
         val displayH = ((origH.toFloat() / origW.toFloat()) * displayW).roundToInt()
         val displaySvgBitmap = if (displayW == workW && displayH == workH) {
             renderedBitmap
@@ -293,7 +294,8 @@ object VectorizationEngine {
                 coordWidth = origW,
                 coordHeight = origH,
                 outputWidth = displayW,
-                outputHeight = displayH
+                outputHeight = displayH,
+                useAntiAlias = useSmoothAA
             )
         }
 

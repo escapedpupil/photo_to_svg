@@ -525,15 +525,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         project: VectorProject,
         isolatedLayerId: String?
     ): VectorProject {
-        val displayW = min(project.originalWidth, 760)
+        val displayW = min(project.originalWidth, 1200)
         val displayH = ((project.originalHeight.toFloat() / project.originalWidth.toFloat()) * displayW).roundToInt()
+        val useSmoothAA = !project.precision.useRunLengthExact && project.precision.simplifyTolerance > 0.05f
         val rendered = SvgRenderer.renderLayersToBitmap(
             layers = project.layers,
             coordWidth = project.svgCoordWidth,
             coordHeight = project.svgCoordHeight,
             outputWidth = displayW,
             outputHeight = displayH,
-            onlyLayerId = isolatedLayerId
+            onlyLayerId = isolatedLayerId,
+            useAntiAlias = useSmoothAA
         )
         val mergedSvg = if (isolatedLayerId != null) {
             project.layers.firstOrNull { it.id == isolatedLayerId }?.standaloneSvgFullCanvas

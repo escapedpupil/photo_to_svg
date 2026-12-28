@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -208,6 +209,7 @@ fun ArtboardCanvas(
                             bitmap = vectorBitmap,
                             contentDescription = "SVG 矢量重构图",
                             contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -217,6 +219,7 @@ fun ArtboardCanvas(
                             bitmap = sourceBitmap,
                             contentDescription = "原始位图图片",
                             contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -227,6 +230,7 @@ fun ArtboardCanvas(
                             bitmap = sourceBitmap,
                             contentDescription = "原图对比侧",
                             contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(LeftFractionShape(splitPosition))
@@ -236,6 +240,7 @@ fun ArtboardCanvas(
                             bitmap = vectorBitmap,
                             contentDescription = "SVG 矢量对比侧",
                             contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RightFractionShape(splitPosition))
