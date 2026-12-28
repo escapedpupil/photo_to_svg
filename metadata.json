@@ -1,0 +1,6 @@
+{
+  "name": "矢析工坊",
+  "description": "智能识别图片语义图块并精准转换为标准分层 SVG 矢量图的 Android 设计工作室应用，内置冷饮海报拆解示例。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
